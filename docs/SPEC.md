@@ -157,6 +157,7 @@ For each widget: an app screen to enter or configure the data, a timeline provid
    * Fallback: offline calculation (e.g. the Adhan Swift library) using JAKIM-style parameters, in case the API is down.
    * Cache a month ahead in the App Group. Widget: next prayer name, time, and a live countdown. When the prayer time arrives the countdown stops at 0:00 (it never counts up past it) until the card moves on to the next prayer; the same goes for every prayer and iftar countdown in slots and Studio designs. Medium size shows all 5 times for today.
    * Keep this module self-contained in `CarKit/PrayerTimes`. I'll reuse it in another app later.
+   * Prayer-time alert (Phase 21): Daily → Prayer Times → "Alert at prayer time", off by default. When on, a local notification arrives at each chosen prayer's start (Subuh, Zohor, Asar, Maghrib, Isyak; all five ticked by default; never Syuruk), titled with the prayer and time, e.g. "Asar · 4:32 PM", body "It's time for Asar (SGR01).". It works with DashCraft closed and shows in CarPlay like other notifications. Sound: the iPhone's default, any built-in DashCraft sound (not Voice cues) or an imported clip, converted for notifications (iOS plays at most 30 s). The next 7 days are scheduled (at most 35 alerts), and rescheduled whenever prayer times refresh, the zone changes or the alert settings change. Uses notification permission (asked when turned on); if it's denied, the screen says so with a link to Settings. The settings live outside the PrayerTimes module (with the app's sound settings). Silent mode and Focus can still silence it; the footer says so. DashCraft bundles no azan recording; an imported clip can be used.
 7. Commute
    * App: save Home and Work (APU, Bukit Jalil) locations.
    * Widget: ETA and travel time to whichever is relevant (to Work in the morning, Home after 4pm, configurable) using MapKit `MKDirections`, plus my next calendar event (EventKit: read in the app and cache in the App Group if extension access is a problem).
@@ -335,15 +336,23 @@ Goal: I set things up once in the app, and my car's CarPlay screen reflects it a
    * The car can take a few seconds after CarPlay connects to switch its audio to the iPhone, and a sound played before that is lost. So when the shortcut runs (not for "Test sound"), it first waits until the audio route reaches the car (a CarPlay, Bluetooth or USB car audio output), for up to 6 seconds, then waits about 1 more second for the car to settle, then plays. If the car never appears in the route, it plays anyway when the 6 seconds are up.
    * The app guides me step by step to create a Shortcuts personal automation: "When CarPlay connects → Play Connect Sound", set to run immediately without asking. Provide a screen with the exact steps and screenshots, and a "Test sound" button.
 * A bundled library of original sounds (generate them yourself or use clearly licensed free sounds and record the licence in `ASSETS-LICENSES.md`): clean chimes, a soft "welcome" tone, sporty engine-style revs, and a spoken "Welcome back" made with on-device `AVSpeechSynthesizer` in English or Malay with my name.
-* Let me import my own audio file (trim to ≤5 seconds in-app).
+* Let me import my own audio file (trim in-app to ≤15 seconds for imported clips, so a full travel doa fits; built-in sounds stay ≤5 seconds).
 * Optional matching "disconnect" automation that also triggers Save Parking (ties into the Parking widget).
 * Sound packs (Phase 12). The library grows into packs, each with several sounds and a preview button:
    * **Engine starts:** real recordings (V8, V12, flat-six, turbo four, rotary or similar, and EV whine) taken only from public-domain (CC0) sources such as Freesound. Each file's source, author and licence goes in `ASSETS-LICENSES.md`. Ask me before downloading.
    * **EV whoosh, Luxury, Retro arcade, Minimal pings, Sci-fi:** original sounds synthesised by `tools/make-sounds.py`.
    * **Voice cues:** short spoken lines ("Drive safe", "Welcome back", "CarPlay connected", Malay versions too), made on-device with `AVSpeechSynthesizer` and a choice of voices.
-   * Every sound is trimmed to at most 5 seconds and loudness-normalised, so none is much louder than the others. Imported clips are normalised the same way.
+   * Every built-in sound is trimmed to at most 5 seconds (imported clips to at most 15) and loudness-normalised, so none is much louder than the others. Imported clips are normalised the same way.
    * A separate sound choice for disconnect, as well as for connect.
    * No sounds are copied from other apps or websites.
+* Car connection (Phase 21). Not every car has CarPlay, so the automations can start from any of four triggers, all Shortcuts personal automations set to run immediately:
+   * **CarPlay** (connects / disconnects), as before.
+   * **Bluetooth**: when the car's Bluetooth (picked by name in Shortcuts) is connected / disconnected.
+   * **Charger**: when a charger is connected / disconnected. The guide warns that it also runs when charging at home or work.
+   * **Driving Focus**: when Driving Focus turns on / off. The guide says how to make Driving Focus turn on by itself (Settings → Focus → Driving → While Driving: Automatically, or when connected to car Bluetooth).
+   * First launch asks "How do you connect to your car?" (CarPlay, Bluetooth, Cable/charger, No connection: Driving Focus), on a new page after the welcome page; Skip keeps CarPlay. The choice is saved with the sound settings (older files: CarPlay) and can be changed in Studio → Connect sounds ("Your car connects by"). The connect and disconnect guides, the Live OBD2 "Start automatically in the car" row and the wording on the Connect sounds screen ("When your car connects") follow it. Start Drive Session still needs the OBD2 dongle in range; the sound waits up to 6 s for car audio as before, then plays anyway (with a charger or Driving Focus it may play through the phone).
+* Animated guides (Phase 21): each automation guide opens with "Watch it", a walkthrough that plays by itself: the drawn screens of each step in turn, about 3 s each, with a pulsing tap mark on the row to tap and the step's text underneath; it loops, and can be paused. When a real screen recording for that guide is bundled (the Phase 8 clips, named `Guide-<trigger>-<connect|disconnect>.mp4`), the recording plays instead.
+* Doa tip (Phase 21): the Imported section of Connect sounds has a tip: to set off with Bismillah or the travel doa (doa naik kenderaan), record it yourself in Voice Memos, or import a recording you have the right to use, then trim it (up to 15 s). DashCraft bundles no recitations.
 
 ### Sync behaviour
 
@@ -399,6 +408,7 @@ Widgets themselves are static SwiftUI, so use Remotion only for the animated ass
 18. Another round of templates (§4b Templates, §3 Panorama hero): 8 more realistic templates, 6 more Hero templates, 6 templates in the other sections (Flip Clock, Word Clock, Hijri Date, Moon Phase, Vinyl, Comic Pop), their new layers, fields, textures and stickers, and render tests.
 19. One-tap templates (§4b Templates, §3 Panorama hero): Use on Slot / Use as Panorama from the gallery, the four ready-made Setups with Undo, 6 more Hero templates, 8 more templates (Tachometer, Compass, Cassette, Neon Tube, Glow Orb, Postage Stamp, Tear-off Calendar, LCD Watch), their new pieces and stickers, and render tests.
 20. Simpler car screen (§4 item 5, §4b slots): drive panel values, Start/Stop Drive Session shortcuts with the automation guide steps, the simpler Slots screen and slot editor.
+21. Car connection and prayer alerts (§4b Connect sound, §4 item 6): the four connection triggers with their guides and the first-launch choice, animated guides, the doa tip and 15 s imported clips, and the prayer-time alert.
 
 ## 9. Quality bar
 
