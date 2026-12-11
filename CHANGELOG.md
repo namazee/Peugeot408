@@ -2,7 +2,18 @@
 
 Fresh session? Read `docs/SPEC.md`, then this file, then continue from **Current phase**.
 
-## Current phase: 20 (Simpler car screen) — built, waiting for you to try it. Phase 18–19 templates, the Phase 15 store steps (SETUP.md §15) and the Phase 8 car test are still yours.
+## Current phase: 21 (Car connection and prayer alerts) — built, waiting for you to try it. Phases 18–20, the Phase 15 store steps (SETUP.md §15) and the Phase 8 car test are still yours.
+
+## Phase 21 — Car connection and prayer alerts
+### Done
+- Car connection: CarPlay, Bluetooth, Cable / charger or Driving Focus. Asked on first launch (new page after the welcome), changeable in Studio → Connect sounds. Each trigger has its own connect and disconnect guide.
+- Guides open with "Watch it": an auto-playing walkthrough of the drawn screens with a tap mark (tap to pause). A bundled `Guide-<trigger>-<connect|disconnect>.mp4` recording replaces it when added.
+- Imported clips can be up to 15 s (built-in sounds stay ≤5 s), with a tip for recording Bismillah or the travel doa. No recitations are bundled.
+- Daily → Prayer Times → Alert: a notification at each ticked prayer (default sound, a DashCraft sound or an imported clip), the next 7 days, rescheduled whenever prayer times refresh.
+- Tests: CarConnectionTests; the trim test now allows 15 s.
+### Not verified yet
+- Each trigger's automation on a real iPhone (Bluetooth, charger, Driving Focus), and whether the sound reaches the car speakers.
+- Prayer alerts arriving with the app closed, with the chosen sound, and showing in CarPlay.
 
 ## Removed — Panorama blend edges
 - Tried in build 76; in the car the faded edges made the gaps between the three stacks look bigger. Removed, so the Panorama hero is full-bleed again as before.

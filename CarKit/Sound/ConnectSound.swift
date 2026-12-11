@@ -198,7 +198,8 @@ public enum GreetingLanguage: String, Codable, Sendable, CaseIterable {
 
 /// `connect-sound.json`.
 public struct ConnectSoundSettings: Codable, Sendable, Equatable {
-    public static let maxClipSeconds = 5.0
+    /// Imported clips (spec §4b, Phase 21): long enough for the travel doa. Built-in sounds stay ≤5 s.
+    public static let maxClipSeconds = 15.0
     public static let folder = "sounds"
 
     /// What the shortcut plays when no sound is chosen in the action.
@@ -212,8 +213,13 @@ public struct ConnectSoundSettings: Codable, Sendable, Equatable {
     public var disconnectSound: ConnectSoundKind?
     /// The iPhone voice for the greeting and voice cues (`AVSpeechSynthesisVoice.identifier`); nil = default.
     public var voiceIdentifier: String?
+    /// How the iPhone meets the car, for the automation guides (spec §4b, Phase 21); nil = CarPlay.
+    public var carConnection: CarConnection?
 
-    public init(defaultSound: ConnectSoundKind = .bundled("welcome-tone"), volume: Double = 0.8, greetingName: String = "", greetingLanguage: GreetingLanguage = .english, imported: [ImportedSound] = [], disconnectSound: ConnectSoundKind? = nil, voiceIdentifier: String? = nil) {
+    public var connection: CarConnection { carConnection ?? .carPlay }
+
+    public init(defaultSound: ConnectSoundKind = .bundled("welcome-tone"), volume: Double = 0.8, greetingName: String = "", greetingLanguage: GreetingLanguage = .english, imported: [ImportedSound] = [], disconnectSound: ConnectSoundKind? = nil, voiceIdentifier: String? = nil, carConnection: CarConnection? = nil) {
+        self.carConnection = carConnection
         self.defaultSound = defaultSound
         self.volume = volume
         self.greetingName = greetingName
@@ -305,7 +311,7 @@ public struct ConnectSoundSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Picks the part of an imported clip to keep (at most 5 seconds).
+/// Picks the part of an imported clip to keep (at most 15 seconds).
 public enum ClipTrim {
     /// A valid range: starts within the clip and lasts at most `maxClipSeconds`.
     public static func range(start: Double, length: Double, clipDuration: Double) -> ClosedRange<Double> {
@@ -316,9 +322,66 @@ public enum ClipTrim {
     }
 }
 
+/// What starts the Shortcuts automations (spec §4b, Phase 21).
+public enum CarConnection: String, Codable, Sendable, CaseIterable, Identifiable {
+    case carPlay
+    case bluetooth
+    case charger
+    case drivingFocus
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .carPlay: "CarPlay"
+        case .bluetooth: "Bluetooth"
+        case .charger: "Cable / charger"
+        case .drivingFocus: "Driving Focus"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .carPlay: "carplay"
+        case .bluetooth: "antenna.radiowaves.left.and.right"
+        case .charger: "powerplug.fill"
+        case .drivingFocus: "car.fill"
+        }
+    }
+
+    /// One line for the first-launch choice.
+    public var summary: String {
+        switch self {
+        case .carPlay: "Wired or wireless CarPlay."
+        case .bluetooth: "The phone pairs with the car's audio, no CarPlay."
+        case .charger: "You plug the phone in to charge. Also runs when charging elsewhere."
+        case .drivingFocus: "No connection at all: runs when Driving Focus turns on."
+        }
+    }
+
+    /// "When CarPlay connects", "When Driving Focus turns off", …
+    public func phrase(connecting: Bool) -> String {
+        switch self {
+        case .carPlay: connecting ? "When CarPlay connects" : "When CarPlay disconnects"
+        case .bluetooth: connecting ? "When the car's Bluetooth connects" : "When the car's Bluetooth disconnects"
+        case .charger: connecting ? "When you plug in the charger" : "When you unplug the charger"
+        case .drivingFocus: connecting ? "When Driving Focus turns on" : "When Driving Focus turns off"
+        }
+    }
+
+    /// The bundled screen recording for a guide, if there is one (Phase 8 clips).
+    public func clipName(connecting: Bool) -> String {
+        "Guide-\(rawValue)-\(connecting ? "connect" : "disconnect")"
+    }
+}
+
 public enum SoundStores {
     public static func settings(in directory: URL = AppGroup.containerURL) -> JSONFileStore<ConnectSoundSettings> {
         JSONFileStore(directory: directory, fileName: "connect-sound.json") { .empty }
+    }
+
+    public static func prayerAlerts(in directory: URL = AppGroup.containerURL) -> JSONFileStore<PrayerAlertSettings> {
+        JSONFileStore(directory: directory, fileName: "prayer-alerts.json") { PrayerAlertSettings() }
     }
 
     public static func folder(in directory: URL = AppGroup.containerURL) -> URL {

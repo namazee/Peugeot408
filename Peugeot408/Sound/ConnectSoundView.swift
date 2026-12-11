@@ -20,8 +20,8 @@ struct ConnectSoundView: View {
                     Text("Disconnect").tag(SoundTarget.disconnect)
                 }
                 .pickerStyle(.segmented)
-                currentRow(title: "When CarPlay connects", sound: settings.resolved(nil), isTarget: target == .connect)
-                currentRow(title: "When CarPlay disconnects", sound: settings.resolvedDisconnect, isTarget: target == .disconnect)
+                currentRow(title: settings.connection.phrase(connecting: true), sound: settings.resolved(nil), isTarget: target == .connect)
+                currentRow(title: settings.connection.phrase(connecting: false), sound: settings.resolvedDisconnect, isTarget: target == .disconnect)
             } header: {
                 Text("Your sounds")
             } footer: {
@@ -61,12 +61,12 @@ struct ConnectSoundView: View {
                 Button {
                     importing = true
                 } label: {
-                    Label("Import your own (up to 5 s)", systemImage: "square.and.arrow.down")
+                    Label("Import your own (up to 15 s)", systemImage: "square.and.arrow.down")
                 }
             } header: {
                 Text("Imported")
             } footer: {
-                Text("Imported clips are trimmed to 5 seconds and brought to the same loudness as the built-in sounds. They stay on this iPhone.")
+                Text("Imported clips are trimmed to 15 seconds at most and brought to the same loudness as the built-in sounds. They stay on this iPhone.\n\nTip: to set off with Bismillah or the travel doa (doa naik kenderaan), record it yourself in Voice Memos, or import a recording you have the right to use, then trim it here. DashCraft doesn't include recitations.")
             }
 
             Section {
@@ -90,20 +90,28 @@ struct ConnectSoundView: View {
             }
 
             Section {
-                NavigationLink {
-                    AutomationGuideView(kind: .connect)
+                Picker(selection: Binding(
+                    get: { settings.connection },
+                    set: { value in update { $0.carConnection = value } }
+                )) {
+                    ForEach(CarConnection.allCases) { Label($0.displayName, systemImage: $0.symbol).tag($0) }
                 } label: {
-                    Label("Set up: play when CarPlay connects", systemImage: "car.side.and.exclamationmark")
+                    Text("Your car connects by")
                 }
                 NavigationLink {
-                    AutomationGuideView(kind: .disconnect)
+                    AutomationGuideView(kind: .connect, trigger: settings.connection)
+                } label: {
+                    Label("Set up: play \(settings.connection.phrase(connecting: true).lowercased())", systemImage: "car.side.and.exclamationmark")
+                }
+                NavigationLink {
+                    AutomationGuideView(kind: .disconnect, trigger: settings.connection)
                 } label: {
                     Label("Optional: goodbye + save parking on disconnect", systemImage: "parkingsign.circle")
                 }
             } header: {
                 Text("Automation")
             } footer: {
-                Text("iOS doesn't let apps play sounds by themselves when CarPlay connects, so a Shortcuts automation does it. Set it up once.")
+                Text("iOS doesn't let apps play sounds by themselves when you get in the car, so a Shortcuts automation does it. Set it up once. No CarPlay? Pick Bluetooth, Cable / charger or Driving Focus.")
             }
         }
         .navigationTitle("Connect sounds")
@@ -206,7 +214,7 @@ struct TrimSource: Identifiable {
     let duration: Double
 }
 
-/// Pick up to 5 seconds of an imported clip, preview it, and save it as AAC in the App Group.
+/// Pick up to 15 seconds of an imported clip, preview it, and save it as AAC in the App Group.
 struct TrimView: View {
     let source: TrimSource
     let onSave: (ImportedSound) -> Void
@@ -239,7 +247,7 @@ struct TrimView: View {
                     }
                     Button("Preview", systemImage: "play.fill") { playPreview() }
                 } header: {
-                    Text("Trim (5 seconds at most)")
+                    Text("Trim (15 seconds at most)")
                 }
                 if let error {
                     Text(error).foregroundStyle(Theme.overdue)
@@ -302,38 +310,96 @@ struct TrimView: View {
     }
 }
 
-/// Step-by-step setup of the Shortcuts automations, with drawn screens of each step.
+/// Step-by-step setup of the Shortcuts automations, for the chosen car connection (spec §4b,
+/// Phase 21), with an auto-playing walkthrough of the drawn screens at the top.
 struct AutomationGuideView: View {
     enum Kind { case connect, disconnect }
     let kind: Kind
+    /// Nil: the connection chosen in the sound settings.
+    var trigger: CarConnection?
 
-    private struct Step: Identifiable {
+    @State private var chosen: CarConnection = .carPlay
+
+    struct Step: Identifiable {
         let id = UUID()
         let text: String
         let screen: [String]
         let highlight: Int
     }
 
-    private var steps: [Step] {
-        let trigger = kind == .connect ? "Connects" : "Disconnects"
-        var list = [
-            Step(text: "Open the Shortcuts app and tap Automation at the bottom.", screen: ["Shortcuts", "Gallery", "Automation"], highlight: 2),
-            Step(text: "Tap + (or New Automation), then choose CarPlay.", screen: ["New Automation", "Time of Day", "Alarm", "CarPlay"], highlight: 3),
-            Step(text: "Tick \"\(trigger)\" only, and choose \"Run Immediately\". Turn off \"Notify When Run\" if you like.", screen: ["CarPlay", kind == .connect ? "✓ Connects" : "Connects", kind == .connect ? "Disconnects" : "✓ Disconnects", "Run Immediately"], highlight: 1),
-            Step(text: "Tap Next, then New Blank Automation, then Add Action.", screen: ["When CarPlay \(trigger.lowercased())", "New Blank Automation", "Add Action"], highlight: 2),
-        ]
-        if kind == .connect {
+    private var connecting: Bool { kind == .connect }
+
+    static func steps(kind: Kind, trigger: CarConnection) -> [Step] {
+        let connecting = kind == .connect
+        var list = [Step(text: "Open the Shortcuts app and tap Automation at the bottom.", screen: ["Shortcuts", "Gallery", "Automation"], highlight: 2)]
+        switch trigger {
+        case .carPlay:
+            list.append(Step(text: "Tap + (or New Automation), then choose CarPlay.", screen: ["New Automation", "Time of Day", "Alarm", "CarPlay"], highlight: 3))
+            list.append(Step(text: "Tick \"\(connecting ? "Connects" : "Disconnects")\" only, and choose \"Run Immediately\". Turn off \"Notify When Run\" if you like.",
+                             screen: ["CarPlay", connecting ? "✓ Connects" : "Connects", connecting ? "Disconnects" : "✓ Disconnects", "Run Immediately"], highlight: connecting ? 1 : 2))
+        case .bluetooth:
+            list.append(Step(text: "Tap + (or New Automation), then choose Bluetooth.", screen: ["New Automation", "Wi-Fi", "Bluetooth", "CarPlay"], highlight: 2))
+            list.append(Step(text: "Tap Choose and pick your car's Bluetooth name. Tick \"\(connecting ? "Is Connected" : "Is Disconnected")\" and choose \"Run Immediately\".",
+                             screen: ["Bluetooth", "Device: My Car", connecting ? "✓ Is Connected" : "✓ Is Disconnected", "Run Immediately"], highlight: 2))
+        case .charger:
+            list.append(Step(text: "Tap + (or New Automation), then choose Charger.", screen: ["New Automation", "Battery Level", "Charger", "CarPlay"], highlight: 2))
+            list.append(Step(text: "Tick \"\(connecting ? "Is Connected" : "Is Disconnected")\" and choose \"Run Immediately\".",
+                             screen: ["Charger", connecting ? "✓ Is Connected" : "Is Connected", connecting ? "Is Disconnected" : "✓ Is Disconnected", "Run Immediately"], highlight: connecting ? 1 : 2))
+        case .drivingFocus:
+            list.append(Step(text: "Tap + (or New Automation), then choose Focus.", screen: ["New Automation", "Sleep", "Focus", "CarPlay"], highlight: 2))
+            list.append(Step(text: "Pick Driving, tick \"\(connecting ? "When Turning On" : "When Turning Off")\" and choose \"Run Immediately\".",
+                             screen: ["Focus: Driving", connecting ? "✓ When Turning On" : "When Turning On", connecting ? "When Turning Off" : "✓ When Turning Off", "Run Immediately"], highlight: connecting ? 1 : 2))
+        }
+        list.append(Step(text: "Tap Next, then New Blank Automation, then Add Action.", screen: [trigger.phrase(connecting: connecting), "New Blank Automation", "Add Action"], highlight: 2))
+        if connecting {
             list.append(Step(text: "Search \"Play Connect Sound\" and pick it (DashCraft). Leave Sound empty to use the one chosen in the app.", screen: ["Search: Play Connect Sound", "DashCraft", "▶ Play Connect Sound"], highlight: 2))
             list.append(Step(text: "Optional, with an OBD2 dongle: tap Add Action again and add \"Start Drive Session\" (DashCraft) below it. The live OBD2 panel then appears in the car by itself.", screen: ["▶ Play Connect Sound", "+ Add Action", "▶ Start Drive Session"], highlight: 2))
         } else {
             list.append(Step(text: "Add \"Play Disconnect Sound\" (it plays the disconnect sound chosen in the app). Then add \"Save Parking\" (DashCraft) below it, and \"Stop Drive Session\" if you added Start Drive Session to the connect automation.", screen: ["▶ Play Disconnect Sound", "P Save Parking", "■ Stop Drive Session"], highlight: 2))
         }
-        list.append(Step(text: "Tap Done. Next time you plug in (or unplug), it runs by itself.", screen: ["When CarPlay \(trigger.lowercased())", kind == .connect ? "Play Connect Sound" : "Play Disconnect Sound, Save Parking", "Done"], highlight: 2))
+        list.append(Step(text: "Tap Done. Next time it happens, it runs by itself.", screen: [trigger.phrase(connecting: connecting), connecting ? "Play Connect Sound" : "Play Disconnect Sound, Save Parking", "Done"], highlight: 2))
         return list
     }
 
+    private var tip: String {
+        var parts: [String] = []
+        switch chosen {
+        case .carPlay, .bluetooth: break
+        case .charger: parts.append("This also runs whenever you charge the phone, at home or at work.")
+        case .drivingFocus: parts.append("To make Driving Focus turn on by itself: Settings → Focus → Driving → While Driving → Automatically (or When Connected to Car Bluetooth).")
+        }
+        if chosen == .charger || chosen == .drivingFocus {
+            parts.append("Without a car audio connection the sound may play through the iPhone.")
+        }
+        parts.append(connecting
+                     ? "The first run may ask for permission; allow it once. Use \"Test sound\" in the app to check the volume."
+                     : "Saving parking needs location permission (Car → Parking). The spot is saved with the place name, so the Parking widget shows it.")
+        return parts.joined(separator: " ")
+    }
+
     var body: some View {
+        let steps = Self.steps(kind: kind, trigger: chosen)
         List {
+            Section {
+                Picker("Your car connects by", selection: $chosen) {
+                    ForEach(CarConnection.allCases) { Label($0.displayName, systemImage: $0.symbol).tag($0) }
+                }
+            } footer: {
+                Text(chosen.summary)
+            }
+
+            Section {
+                ClipOrFallback(resource: chosen.clipName(connecting: connecting)) {
+                    GuideWalkthrough(steps: steps)
+                }
+                .id(chosen)
+                .frame(maxWidth: .infinity)
+                .frame(height: 360)
+                .listRowBackground(Color.clear)
+            } header: {
+                Text("Watch it")
+            }
+
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                 Section {
                     HStack(alignment: .top, spacing: 12) {
@@ -349,14 +415,74 @@ struct AutomationGuideView: View {
                 }
             }
             Section {
-                Text(kind == .connect
-                     ? "Tip: the first run may ask for permission; allow it once. Use \"Test sound\" in the app to check the volume while connected to the car."
-                     : "Saving parking needs location permission (Car → Parking). The spot is saved with the place name, so the Parking widget shows it.")
+                Text(tip)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryText)
             }
         }
-        .navigationTitle(kind == .connect ? "When CarPlay connects" : "When CarPlay disconnects")
+        .navigationTitle(chosen.phrase(connecting: connecting))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            chosen = trigger ?? SoundStores.settings().load().connection
+        }
+    }
+}
+
+/// "Watch it" (spec §4b, Phase 21): plays the drawn screens step by step, about 3 s each, with a
+/// pulsing tap mark on the row to tap. Loops; tap to pause.
+private struct GuideWalkthrough: View {
+    let steps: [AutomationGuideView.Step]
+    @State private var paused = false
+    @State private var start = Date()
+    @State private var pausedAt: Date?
+
+    static let stepSeconds = 3.0
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: paused)) { context in
+            let elapsed = (pausedAt ?? context.date).timeIntervalSince(start)
+            let index = steps.isEmpty ? 0 : Int(elapsed / Self.stepSeconds) % steps.count
+            let phase = elapsed.truncatingRemainder(dividingBy: Self.stepSeconds) / Self.stepSeconds
+            VStack(spacing: 10) {
+                if steps.indices.contains(index) {
+                    let step = steps[index]
+                    PhoneScreenSketch(rows: step.screen, highlight: step.highlight, tapPhase: phase)
+                        .id(index)
+                        .transition(.opacity)
+                    Text("\(index + 1). \(step.text)")
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .frame(maxWidth: 300)
+                    HStack(spacing: 5) {
+                        ForEach(steps.indices, id: \.self) { dot in
+                            Circle().fill(dot == index ? Theme.accent : Theme.secondaryText.opacity(0.4)).frame(width: 6, height: 6)
+                        }
+                    }
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: index)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if paused, let pausedAt {
+                start = start.addingTimeInterval(Date().timeIntervalSince(pausedAt))
+                self.pausedAt = nil
+            } else {
+                pausedAt = .now
+            }
+            paused.toggle()
+        }
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: paused ? "play.circle.fill" : "pause.circle.fill")
+                .font(.title2)
+                .foregroundStyle(Theme.secondaryText)
+                .padding(4)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Animated walkthrough of the steps below. Double-tap to pause or play.")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -364,6 +490,8 @@ struct AutomationGuideView: View {
 private struct PhoneScreenSketch: View {
     let rows: [String]
     let highlight: Int
+    /// 0…1 while the walkthrough plays: a tap mark pulses on the highlighted row. Nil: no mark.
+    var tapPhase: Double?
 
     var body: some View {
         VStack(spacing: 6) {
@@ -382,6 +510,17 @@ private struct PhoneScreenSketch: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .strokeBorder(index == highlight ? Theme.accent : .clear, lineWidth: 2)
                     )
+                    .overlay(alignment: .trailing) {
+                        if index == highlight, let tapPhase {
+                            // Pulses in the second half of each step, like a finger tapping the row.
+                            let pulse = max(0, (tapPhase - 0.45) / 0.55)
+                            Circle()
+                                .fill(Color.white.opacity(0.85 * (1 - pulse)))
+                                .frame(width: 22 + 18 * pulse, height: 22 + 18 * pulse)
+                                .padding(.trailing, 14)
+                                .opacity(tapPhase > 0.45 ? 1 : 0)
+                        }
+                    }
             }
             Spacer(minLength: 8)
         }

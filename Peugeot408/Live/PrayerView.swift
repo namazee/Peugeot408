@@ -74,6 +74,8 @@ struct PrayerView: View {
             } footer: {
                 Text(sourceText)
             }
+
+            PrayerAlertSection()
         }
         .navigationTitle("Prayer Times")
         .task {

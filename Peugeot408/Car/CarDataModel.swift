@@ -105,6 +105,10 @@ final class CarDataModel {
         isRefreshing.remove(source)
         reload()
         reloadWidgets(for: source)
+        if source == .prayer {
+            // Spec §4 item 6 (Phase 21): keep the prayer-time alerts in step with the times.
+            await PrayerAlertNotifier.reschedule(cache: data.prayer, zoneCode: data.prayerSettings.zoneCode)
+        }
     }
 
     /// Renders map previews for the app at the given sizes, then reloads the map widgets.

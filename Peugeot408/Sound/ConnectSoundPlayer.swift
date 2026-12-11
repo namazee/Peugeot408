@@ -123,8 +123,8 @@ final class ConnectSoundPlayer: NSObject, AVAudioPlayerDelegate, AVSpeechSynthes
         player.volume = Float(volume)
         player.delegate = self
         self.player = player
-        // Clips are 5 s at most; the timeout is a safety net if the route changes mid-play.
-        await waitForFinish(timeout: min(player.duration + 2, 10)) { _ = player.play() }
+        // Clips are 15 s at most; the timeout is a safety net if the route changes mid-play.
+        await waitForFinish(timeout: min(player.duration + 2, ConnectSoundSettings.maxClipSeconds + 5)) { _ = player.play() }
         self.player = nil
     }
 

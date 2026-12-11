@@ -70,9 +70,11 @@ struct ConnectSoundTests {
         #expect(ConnectSoundSettings(volume: 3).clampedVolume == 1)
     }
 
-    @Test func trimKeepsAtMostFiveSecondsInsideTheClip() {
-        let long = ClipTrim.range(start: 2, length: 9, clipDuration: 30)
-        #expect(long == 2...7)
+    @Test func trimKeepsAtMostFifteenSecondsInsideTheClip() {
+        let long = ClipTrim.range(start: 2, length: 20, clipDuration: 30)
+        #expect(long == 2...17)
+        let doa = ClipTrim.range(start: 2, length: 9, clipDuration: 30)
+        #expect(doa == 2...11)
         let nearEnd = ClipTrim.range(start: 28, length: 5, clipDuration: 30)
         #expect(nearEnd == 28...30)
         let short = ClipTrim.range(start: -3, length: 5, clipDuration: 2.5)

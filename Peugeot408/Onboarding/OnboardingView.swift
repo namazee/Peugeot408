@@ -8,15 +8,17 @@ struct OnboardingView: View {
     @Environment(CarDataModel.self) private var cars
     let onFinish: () -> Void
     @State private var page = 0
+    @State private var connection = SoundStores.settings().load().connection
 
-    private let lastPage = 2
+    private let lastPage = 3
 
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $page) {
                 welcome.tag(0)
-                steps.tag(1)
-                test.tag(2)
+                connects.tag(1)
+                steps.tag(2)
+                test.tag(3)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
 
@@ -58,6 +60,46 @@ struct OnboardingView: View {
             Text("Add five Car Slot widgets to CarPlay once. From then on, everything you set here shows up on the head unit by itself.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.secondaryText)
+            Spacer()
+        }
+        .padding(24)
+    }
+
+    /// Spec §4b (Phase 21): how the phone meets the car, for the automation guides. Skip keeps CarPlay.
+    private var connects: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Spacer()
+            Text("How do you connect to your car?")
+                .font(.largeTitle.bold())
+            Text("DashCraft can greet you with a sound when you get in. Pick how your phone meets the car; you can change it later in Studio → Connect sounds.")
+                .foregroundStyle(Theme.secondaryText)
+            ForEach(CarConnection.allCases) { option in
+                Button {
+                    connection = option
+                    var settings = SoundStores.settings().load()
+                    settings.carConnection = option
+                    try? SoundStores.settings().save(settings)
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: option.symbol)
+                            .font(.title2)
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 34)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option == .drivingFocus ? "No connection (Driving Focus)" : option.displayName).font(.headline)
+                            Text(option.summary).font(.footnote).foregroundStyle(Theme.secondaryText)
+                        }
+                        Spacer()
+                        Image(systemName: connection == option ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(connection == option ? Theme.accent : Theme.secondaryText)
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(connection == option ? .isSelected : [])
+            }
             Spacer()
         }
         .padding(24)
